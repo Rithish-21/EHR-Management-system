@@ -38,8 +38,8 @@ function runQuery(sql, params = []) {
 
 function runExec(sql, params = []) {
   db.run(sql, params);
-  saveDb();
   const res = runQuery('SELECT last_insert_rowid() as lastId, changes() as affected');
+  saveDb();
   return { lastInsertRowid: res[0]?.lastId || 0, changes: res[0]?.affected || 0 };
 }
 
