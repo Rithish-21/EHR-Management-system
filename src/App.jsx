@@ -81,14 +81,19 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: demoEmail, password: demoPass })
       });
-      const data = await res.json();
-      if (res.ok) {
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (jsonErr) {
+        data = { error: `Server returned status ${res.status}` };
+      }
+      if (res.ok && data.user) {
         handleLoginSuccess(data.user);
       } else {
         showToast('error', data.error || 'Quick demo login failed', 'Login Error');
       }
     } catch (err) {
-      showToast('error', 'Could not reach login server', 'Connection Error');
+      showToast('error', 'Could not reach backend server. Please verify the server is running on port 3000.', 'Connection Error');
     }
   };
 

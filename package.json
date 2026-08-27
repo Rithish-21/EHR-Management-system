@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "node server.js",
+    "server": "node server.js",
+    "client": "vite",
     "build": "vite build",
-    "start": "NODE_ENV=production node server.js",
+    "start": "node server.js --production",
     "preview": "vite preview"
   },
   "dependencies": {

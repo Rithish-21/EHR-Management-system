@@ -25,8 +25,14 @@ export default function LoginModal({ onLoginSuccess, onClose }) {
     setError(null);
     setSuccessMsg(null);
 
-    const loginEmail = customEmail || email;
-    const loginPass = customPass || password;
+    const loginEmail = (customEmail !== null ? customEmail : email).trim();
+    const loginPass = customPass !== null ? customPass : password;
+
+    if (!loginEmail || !loginPass) {
+      setError('Please provide both email address and password');
+      setLoading(false);
+      return;
+    }
 
     try {
       const res = await fetch('/api/auth/login', {
@@ -34,15 +40,21 @@ export default function LoginModal({ onLoginSuccess, onClose }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: loginEmail, password: loginPass })
       });
-      const data = await res.json();
+      
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (jsonErr) {
+        data = { error: `Server error (${res.status} ${res.statusText})` };
+      }
 
-      if (res.ok) {
+      if (res.ok && data.user) {
         onLoginSuccess(data.user);
       } else {
-        setError(data.error || 'Authentication failed. Please check your credentials.');
+        setError(data.error || 'Invalid credentials. Please verify your email and password.');
       }
     } catch (err) {
-      setError('Unable to connect to authentication server. Please try again.');
+      setError('Unable to connect to backend server. Please verify the server is running on http://localhost:3000');
     } finally {
       setLoading(false);
     }
@@ -55,14 +67,14 @@ export default function LoginModal({ onLoginSuccess, onClose }) {
     setSuccessMsg(null);
 
     const payload = {
-      fullName,
-      email,
+      fullName: fullName.trim(),
+      email: email.trim(),
       password,
       role,
       dateOfBirth,
       gender,
-      phoneNumber,
-      address
+      phoneNumber: phoneNumber.trim(),
+      address: address.trim()
     };
 
     try {
@@ -71,9 +83,15 @@ export default function LoginModal({ onLoginSuccess, onClose }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
+      
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (jsonErr) {
+        data = { error: `Server error (${res.status} ${res.statusText})` };
+      }
 
-      if (res.ok) {
+      if (res.ok && data.user) {
         setSuccessMsg('Account created successfully! Logging you in...');
         setTimeout(() => {
           onLoginSuccess(data.user);
@@ -82,7 +100,7 @@ export default function LoginModal({ onLoginSuccess, onClose }) {
         setError(data.error || 'Registration failed');
       }
     } catch (err) {
-      setError('Failed to reach registration server');
+      setError('Failed to reach registration server. Please check backend connection.');
     } finally {
       setLoading(false);
     }

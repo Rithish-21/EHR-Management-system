@@ -675,12 +675,30 @@ app.post('/api/reset', async (req, res) => {
   }
 });
 
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'online',
+    system: 'Electronic Health Record Management System',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime()
+  });
+});
+
+// JSON parse error handler
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'Malformed JSON payload' });
+  }
+  next(err);
+});
+
 async function startServer() {
   await initDatabase();
 
-  const isProduction = process.env.NODE_ENV === 'production';
+  const isProduction = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
 
-  if (isProduction) {
+  if (isProduction && fs.existsSync(path.join(__dirname, 'dist'))) {
     // In production, serve the pre-built Vite output
     app.use(express.static(path.join(__dirname, 'dist')));
     app.get('*', (req, res) => {
@@ -697,9 +715,26 @@ async function startServer() {
   }
 
   const port = process.env.PORT || 3000;
-  app.listen(port, () => {
-    console.log(`EHR System running on http://localhost:${port}`);
+  const server = app.listen(port, () => {
+    console.log(`\n======================================================`);
+    console.log(` EHR System running on http://localhost:${port}`);
+    console.log(` API Health Check: http://localhost:${port}/api/health`);
+    console.log(` Demo Admin: admin@ehr.com / admin123`);
+    console.log(` Demo Patient: john.doe@example.com / patient123`);
+    console.log(`======================================================\n`);
   });
+
+  const handleShutdown = () => {
+    console.log('\nGracefully shutting down EHR system...');
+    saveDb();
+    server.close(() => {
+      console.log('Database saved. Server closed.');
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGINT', handleShutdown);
+  process.on('SIGTERM', handleShutdown);
 }
 
 startServer();
