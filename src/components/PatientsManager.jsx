@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Users, Search, UserPlus, Edit3, Trash2, FileText, Phone, Mail, MapPin, Calendar, X, AlertTriangle } from 'lucide-react';
+import { apiUrl } from '../api';
 
 export default function PatientsManager({ onViewHistory, showToast }) {
   const [patients, setPatients] = useState([]);
@@ -21,7 +22,7 @@ export default function PatientsManager({ onViewHistory, showToast }) {
   const fetchPatients = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/patients?search=${encodeURIComponent(search)}`);
+      const res = await fetch(apiUrl(`/api/patients?search=${encodeURIComponent(search)}`));
       const data = await res.json();
       setPatients(data);
     } catch (err) {
@@ -68,10 +69,10 @@ export default function PatientsManager({ onViewHistory, showToast }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const url = editingPatient ? `/api/patients/${editingPatient.PatientID}` : '/api/patients';
+      const endpoint = editingPatient ? `/api/patients/${editingPatient.PatientID}` : '/api/patients';
       const method = editingPatient ? 'PUT' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await fetch(apiUrl(endpoint), {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
@@ -99,7 +100,7 @@ export default function PatientsManager({ onViewHistory, showToast }) {
   const confirmDelete = async () => {
     if (!deleteConfirmPatient) return;
     try {
-      const res = await fetch(`/api/patients/${deleteConfirmPatient.PatientID}`, { method: 'DELETE' });
+      const res = await fetch(apiUrl(`/api/patients/${deleteConfirmPatient.PatientID}`), { method: 'DELETE' });
       if (res.ok) {
         if (showToast) {
           showToast('success', `Patient "${deleteConfirmPatient.FullName}" and linked records removed.`, 'Deleted');

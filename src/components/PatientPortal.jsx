@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { User, Calendar, FileText, Stethoscope, Phone, Mail, MapPin, Pill, Printer, Shield, ShieldCheck } from 'lucide-react';
+import { apiUrl } from '../api';
 
 export default function PatientPortal({ user, onViewRecord, showToast }) {
   const [patientData, setPatientData] = useState(null);
@@ -12,8 +13,8 @@ export default function PatientPortal({ user, onViewRecord, showToast }) {
       try {
         if (user.PatientID) {
           const [patRes, docRes] = await Promise.all([
-            fetch(`/api/patients/${user.PatientID}`),
-            fetch('/api/doctors')
+            fetch(apiUrl(`/api/patients/${user.PatientID}`)),
+            fetch(apiUrl('/api/doctors'))
           ]);
 
           const [pat, docs] = await Promise.all([

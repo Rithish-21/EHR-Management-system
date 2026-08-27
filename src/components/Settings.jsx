@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Settings as SettingsIcon, Save, Phone, MapPin, Lock, Mail, User, Calendar, Shield, CheckCircle, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { apiUrl } from '../api';
 
 export default function Settings({ user, onProfileUpdate, showToast }) {
   const [profile, setProfile] = useState(null);
@@ -25,7 +26,7 @@ export default function Settings({ user, onProfileUpdate, showToast }) {
     const fetchProfile = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/auth/profile/${user.UserID}`);
+        const res = await fetch(apiUrl(`/api/auth/profile/${user.UserID}`));
         const data = await res.json();
         setProfile(data);
         setFullName(data.FullName || user.Name || '');
@@ -46,7 +47,7 @@ export default function Settings({ user, onProfileUpdate, showToast }) {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/auth/profile/${user.UserID}`, {
+      const res = await fetch(apiUrl(`/api/auth/profile/${user.UserID}`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -94,7 +95,7 @@ export default function Settings({ user, onProfileUpdate, showToast }) {
 
     setSaving(true);
     try {
-      const res = await fetch(`/api/auth/profile/${user.UserID}`, {
+      const res = await fetch(apiUrl(`/api/auth/profile/${user.UserID}`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

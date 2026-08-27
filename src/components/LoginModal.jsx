@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ShieldCheck, UserCheck, Lock, UserPlus, AlertCircle, CheckCircle, X, Eye, EyeOff } from 'lucide-react';
+import { apiUrl } from '../api';
 
 export default function LoginModal({ onLoginSuccess, onClose }) {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -35,7 +36,7 @@ export default function LoginModal({ onLoginSuccess, onClose }) {
     }
 
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch(apiUrl('/api/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: loginEmail, password: loginPass })
@@ -78,7 +79,7 @@ export default function LoginModal({ onLoginSuccess, onClose }) {
     };
 
     try {
-      const res = await fetch('/api/auth/signup', {
+      const res = await fetch(apiUrl('/api/auth/signup'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)

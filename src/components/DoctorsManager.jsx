@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Stethoscope, Search, UserPlus, Edit3, Trash2, Phone, Mail, FileText, X, AlertTriangle } from 'lucide-react';
+import { apiUrl } from '../api';
 
 export default function DoctorsManager({ currentUser, showToast }) {
   const [doctors, setDoctors] = useState([]);
@@ -20,7 +21,7 @@ export default function DoctorsManager({ currentUser, showToast }) {
   const fetchDoctors = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/doctors?search=${encodeURIComponent(search)}`);
+      const res = await fetch(apiUrl(`/api/doctors?search=${encodeURIComponent(search)}`));
       const data = await res.json();
       setDoctors(data);
     } catch (err) {
@@ -62,7 +63,7 @@ export default function DoctorsManager({ currentUser, showToast }) {
 
   const handleViewDetails = async (doctor) => {
     try {
-      const res = await fetch(`/api/doctors/${doctor.DoctorID}`);
+      const res = await fetch(apiUrl(`/api/doctors/${doctor.DoctorID}`));
       const data = await res.json();
       setViewDoctorDetails(data);
     } catch (err) {
@@ -73,10 +74,10 @@ export default function DoctorsManager({ currentUser, showToast }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const url = editingDoctor ? `/api/doctors/${editingDoctor.DoctorID}` : '/api/doctors';
+      const endpoint = editingDoctor ? `/api/doctors/${editingDoctor.DoctorID}` : '/api/doctors';
       const method = editingDoctor ? 'PUT' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await fetch(apiUrl(endpoint), {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)
@@ -104,7 +105,7 @@ export default function DoctorsManager({ currentUser, showToast }) {
   const confirmDelete = async () => {
     if (!deleteConfirmDoc) return;
     try {
-      const res = await fetch(`/api/doctors/${deleteConfirmDoc.DoctorID}`, { method: 'DELETE' });
+      const res = await fetch(apiUrl(`/api/doctors/${deleteConfirmDoc.DoctorID}`), { method: 'DELETE' });
       if (res.ok) {
         if (showToast) {
           showToast('success', `Physician "${deleteConfirmDoc.FullName}" removed from active roster.`, 'Doctor Removed');

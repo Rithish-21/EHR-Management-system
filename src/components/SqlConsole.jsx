@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Database, Play, RefreshCw, Download, Table, CheckCircle, AlertTriangle } from 'lucide-react';
+import { apiUrl } from '../api';
 
 export default function SqlConsole() {
   const [query, setQuery] = useState(`SELECT 
@@ -50,7 +51,7 @@ LEFT JOIN Doctors d ON m.DoctorID = d.DoctorID;`
     setResult(null);
     setStatusMsg(null);
     try {
-      const res = await fetch('/api/sql', {
+      const res = await fetch(apiUrl('/api/sql'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query })
@@ -72,7 +73,7 @@ LEFT JOIN Doctors d ON m.DoctorID = d.DoctorID;`
   const handleResetDb = async () => {
     if (window.confirm('Reset database back to original EHR_System schema and sample data?')) {
       try {
-        const res = await fetch('/api/reset', { method: 'POST' });
+        const res = await fetch(apiUrl('/api/reset'), { method: 'POST' });
         const data = await res.json();
         setStatusMsg(data.message);
         handleExecute();

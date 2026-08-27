@@ -24,6 +24,7 @@ import Background3D from './components/Background3D';
 import Settings from './components/Settings';
 import LandingPage from './components/LandingPage';
 import ToastNotification from './components/ToastNotification';
+import { apiUrl } from './api';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -49,7 +50,7 @@ export default function App() {
 
   const fetchStats = async () => {
     try {
-      const res = await fetch('/api/stats');
+      const res = await fetch(apiUrl('/api/stats'));
       const data = await res.json();
       setStats(data);
     } catch (err) {
@@ -76,7 +77,7 @@ export default function App() {
 
   const handleQuickDemoLogin = async (demoEmail, demoPass) => {
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch(apiUrl('/api/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: demoEmail, password: demoPass })

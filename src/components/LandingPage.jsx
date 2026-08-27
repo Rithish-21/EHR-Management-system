@@ -5,6 +5,7 @@ import {
   Sparkles, FileSpreadsheet, Printer, HeartPulse, Zap, Pill, Clock,
   Calendar, Phone, Mail, Award, Check, Server, Shield, Key
 } from 'lucide-react';
+import { apiUrl } from '../api';
 
 export default function LandingPage({ onOpenLogin, onQuickDemoLogin }) {
   const [stats, setStats] = useState({
@@ -19,7 +20,7 @@ export default function LandingPage({ onOpenLogin, onQuickDemoLogin }) {
   const [selectedRoleTab, setSelectedRoleTab] = useState('admin');
 
   useEffect(() => {
-    fetch('/api/public-stats')
+    fetch(apiUrl('/api/public-stats'))
       .then(res => res.json())
       .then(data => {
         if (data && data.patients !== undefined) {

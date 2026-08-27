@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, Search, FilePlus, Edit3, Trash2, Calendar, User, Stethoscope, Printer, X, AlertTriangle, Pill } from 'lucide-react';
+import { apiUrl } from '../api';
 
 export default function MedicalRecordsManager({ onViewRecord, selectedPatientFilter = null, showToast }) {
   const [records, setRecords] = useState([]);
@@ -29,9 +30,9 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
         url += `&patientId=${selectedPatientFilter.PatientID}`;
       }
       const [recRes, patRes, docRes] = await Promise.all([
-        fetch(url),
-        fetch('/api/patients'),
-        fetch('/api/doctors')
+        fetch(apiUrl(url)),
+        fetch(apiUrl('/api/patients')),
+        fetch(apiUrl('/api/doctors'))
       ]);
 
       const [recs, pats, docs] = await Promise.all([
@@ -92,7 +93,7 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
     }
 
     try {
-      const url = editingRecord ? `/api/medical-records/${editingRecord.RecordID}` : '/api/medical-records';
+      const endpoint = editingRecord ? `/api/medical-records/${editingRecord.RecordID}` : '/api/medical-records';
       const method = editingRecord ? 'PUT' : 'POST';
 
       const payload = {
@@ -104,7 +105,7 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
         Notes: formData.Notes
       };
 
-      const res = await fetch(url, {
+      const res = await fetch(apiUrl(endpoint), {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -132,7 +133,7 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
   const confirmDelete = async () => {
     if (!deleteConfirmRec) return;
     try {
-      const res = await fetch(`/api/medical-records/${deleteConfirmRec.RecordID}`, { method: 'DELETE' });
+      const res = await fetch(apiUrl(`/api/medical-records/${deleteConfirmRec.RecordID}`), { method: 'DELETE' });
       if (res.ok) {
         if (showToast) {
           showToast('success', `Medical Record #${deleteConfirmRec.RecordID} deleted.`, 'Deleted');

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Database, Play, RefreshCw, Download, Table, CheckCircle, AlertTriangle, FileSpreadsheet, Copy, FileJson } from 'lucide-react';
+import { apiUrl } from '../api';
 
 export default function PatientRecords({ currentUser, showToast }) {
   const [query, setQuery] = useState(`SELECT 
@@ -57,7 +58,7 @@ WHERE d.Specialty = 'Cardiology';`
     setResult(null);
     setStatusMsg(null);
     try {
-      const res = await fetch('/api/sql', {
+      const res = await fetch(apiUrl('/api/sql'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query })
@@ -88,7 +89,7 @@ WHERE d.Specialty = 'Cardiology';`
   const handleResetDb = async () => {
     if (window.confirm('Reset database back to original EHR_System schema and initial seed data?')) {
       try {
-        const res = await fetch('/api/reset', { method: 'POST' });
+        const res = await fetch(apiUrl('/api/reset'), { method: 'POST' });
         const data = await res.json();
         setStatusMsg(data.message);
         if (showToast) showToast('success', data.message, 'Database Reset');
