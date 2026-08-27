@@ -303,12 +303,13 @@ app.put('/api/auth/profile/:userId', (req, res) => {
   }
 });
 
-// Dashboard Analytics & Stats
+// Dashboard & Landing Page Analytics / Stats
 app.get('/api/stats', (req, res) => {
   try {
     const patientCount = runQuery('SELECT COUNT(*) as count FROM Patients')[0]?.count || 0;
     const doctorCount = runQuery('SELECT COUNT(*) as count FROM Doctors')[0]?.count || 0;
     const recordCount = runQuery('SELECT COUNT(*) as count FROM MedicalRecords')[0]?.count || 0;
+    const userCount = runQuery('SELECT COUNT(*) as count FROM Users')[0]?.count || 0;
     
     const recentRecords = runQuery(`
       SELECT 
@@ -319,19 +320,46 @@ app.get('/api/stats', (req, res) => {
       LEFT JOIN Patients p ON m.PatientID = p.PatientID
       LEFT JOIN Doctors d ON m.DoctorID = d.DoctorID
       ORDER BY m.VisitDate DESC, m.RecordID DESC
-      LIMIT 5
+      LIMIT 6
     `);
 
-    const specialtyDistribution = runQuery('SELECT Specialty, COUNT(*) as count FROM Doctors GROUP BY Specialty');
+    const specialtyDistribution = runQuery('SELECT Specialty, COUNT(*) as count FROM Doctors GROUP BY Specialty ORDER BY count DESC');
     const genderDistribution = runQuery('SELECT Gender, COUNT(*) as count FROM Patients GROUP BY Gender');
+
+    // Recent doctors roster preview
+    const featuredDoctors = runQuery('SELECT DoctorID, FullName, Specialty, PhoneNumber, Email FROM Doctors LIMIT 4');
 
     res.json({
       patients: patientCount,
       doctors: doctorCount,
       records: recordCount,
+      users: userCount,
       recentRecords,
       specialtyDistribution,
-      genderDistribution
+      genderDistribution,
+      featuredDoctors
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Alias for public landing page
+app.get('/api/public-stats', (req, res) => {
+  try {
+    const patientCount = runQuery('SELECT COUNT(*) as count FROM Patients')[0]?.count || 0;
+    const doctorCount = runQuery('SELECT COUNT(*) as count FROM Doctors')[0]?.count || 0;
+    const recordCount = runQuery('SELECT COUNT(*) as count FROM MedicalRecords')[0]?.count || 0;
+    const specialtyDistribution = runQuery('SELECT Specialty, COUNT(*) as count FROM Doctors GROUP BY Specialty ORDER BY count DESC');
+    const featuredDoctors = runQuery('SELECT DoctorID, FullName, Specialty, PhoneNumber, Email FROM Doctors LIMIT 4');
+
+    res.json({
+      patients: patientCount,
+      doctors: doctorCount,
+      records: recordCount,
+      specialties: specialtyDistribution.length,
+      specialtyDistribution,
+      featuredDoctors
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

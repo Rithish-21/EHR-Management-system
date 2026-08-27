@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Search, FilePlus, Edit3, Trash2, Calendar, User, Stethoscope, Printer, X } from 'lucide-react';
+import { FileText, Search, FilePlus, Edit3, Trash2, Calendar, User, Stethoscope, Printer, X, AlertTriangle, Pill } from 'lucide-react';
 
-export default function MedicalRecordsManager({ onViewRecord, selectedPatientFilter = null }) {
+export default function MedicalRecordsManager({ onViewRecord, selectedPatientFilter = null, showToast }) {
   const [records, setRecords] = useState([]);
   const [patients, setPatients] = useState([]);
   const [doctors, setDoctors] = useState([]);
@@ -10,6 +10,7 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
   
   const [showModal, setShowModal] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
+  const [deleteConfirmRec, setDeleteConfirmRec] = useState(null);
 
   const [formData, setFormData] = useState({
     PatientID: '',
@@ -43,7 +44,7 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
       setPatients(pats);
       setDoctors(docs);
     } catch (err) {
-      console.error('Failed to fetch medical records data', err);
+      if (showToast) showToast('error', 'Failed to load medical visit encounters', 'Fetch Error');
     } finally {
       setLoading(false);
     }
@@ -85,6 +86,11 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!formData.Diagnosis.trim()) {
+      if (showToast) showToast('warning', 'Please enter a primary diagnosis', 'Validation');
+      return;
+    }
+
     try {
       const url = editingRecord ? `/api/medical-records/${editingRecord.RecordID}` : '/api/medical-records';
       const method = editingRecord ? 'PUT' : 'POST';
@@ -105,30 +111,40 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
       });
 
       if (res.ok) {
+        if (showToast) {
+          showToast(
+            'success', 
+            editingRecord ? `Medical Record #${editingRecord.RecordID} updated` : 'New clinical visit record logged',
+            'Record Saved'
+          );
+        }
         handleCloseModal();
         fetchData();
       } else {
         const err = await res.json();
-        alert('Error: ' + err.error);
+        if (showToast) showToast('error', err.error || 'Failed to save record', 'Save Error');
       }
     } catch (err) {
-      alert('Failed to save medical record');
+      if (showToast) showToast('error', 'Failed to save medical record', 'Network Error');
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm(`Are you sure you want to delete Medical Record #${id}?`)) {
-      try {
-        const res = await fetch(`/api/medical-records/${id}`, { method: 'DELETE' });
-        if (res.ok) {
-          fetchData();
-        } else {
-          const err = await res.json();
-          alert('Error: ' + err.error);
+  const confirmDelete = async () => {
+    if (!deleteConfirmRec) return;
+    try {
+      const res = await fetch(`/api/medical-records/${deleteConfirmRec.RecordID}`, { method: 'DELETE' });
+      if (res.ok) {
+        if (showToast) {
+          showToast('success', `Medical Record #${deleteConfirmRec.RecordID} deleted.`, 'Deleted');
         }
-      } catch (err) {
-        alert('Failed to delete medical record');
+        setDeleteConfirmRec(null);
+        fetchData();
+      } else {
+        const err = await res.json();
+        if (showToast) showToast('error', err.error || 'Failed to delete record', 'Delete Error');
       }
+    } catch (err) {
+      if (showToast) showToast('error', 'Failed to delete medical record', 'Network Error');
     }
   };
 
@@ -179,12 +195,12 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="7" style={{ textAlign: 'center', padding: '2rem' }}>Loading clinical records...</td>
+                <td colSpan="7" style={{ textAlign: 'center', padding: '2.5rem' }}>Loading clinical records...</td>
               </tr>
             ) : records.length === 0 ? (
               <tr>
-                <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-                  No medical records found. Click "New Visit Record" to record a clinical visit.
+                <td colSpan="7" style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)' }}>
+                  No medical records found. Click "New Visit Record" to record a clinical consultation.
                 </td>
               </tr>
             ) : (
@@ -211,28 +227,30 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
                         <span className="badge badge-emerald" style={{ width: 'fit-content', marginTop: '0.15rem' }}>{r.DoctorSpecialty}</span>
                       </div>
                     ) : (
-                      <span style={{ color: 'var(--text-dim)', italic: 'true' }}>Unassigned / Former</span>
+                      <span style={{ color: 'var(--text-dim)', fontStyle: 'italic' }}>Unassigned / Former</span>
                     )}
                   </td>
                   <td style={{ maxWidth: '240px' }}>
                     <div style={{ fontWeight: '600', color: 'var(--accent-teal)' }}>{r.Diagnosis}</div>
                   </td>
-                  <td style={{ maxWidth: '220px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  <td style={{ maxWidth: '220px', fontSize: '0.85rem' }}>
                     {r.Prescription ? (
-                      <div style={{ whiteSpace: 'pre-line', fontFamily: 'var(--font-mono)' }}>
+                      <div style={{ color: '#38bdf8', fontFamily: 'var(--font-mono)', fontSize: '0.8rem', whiteSpace: 'pre-line' }}>
                         {r.Prescription.length > 50 ? r.Prescription.substring(0, 50) + '...' : r.Prescription}
                       </div>
-                    ) : '-'}
+                    ) : (
+                      <span style={{ color: 'var(--text-dim)' }}>-</span>
+                    )}
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: '0.4rem' }}>
-                      <button className="btn-icon" title="View & Print Medical Summary" onClick={() => onViewRecord(r)}>
+                      <button className="btn-icon" title="View & Print Official Medical Summary" onClick={() => onViewRecord(r)}>
                         <Printer size={16} className="text-primary" />
                       </button>
                       <button className="btn-icon" title="Edit Record" onClick={() => handleOpenModal(r)}>
                         <Edit3 size={16} />
                       </button>
-                      <button className="btn-danger" title="Delete Record" onClick={() => handleDelete(r.RecordID)}>
+                      <button className="btn-danger" title="Delete Record" onClick={() => setDeleteConfirmRec(r)}>
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -246,10 +264,10 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
 
       {/* Add / Edit Medical Record Modal */}
       {showModal && (
-        <div className="modal-overlay">
-          <div className="modal-card">
+        <div className="modal-overlay" onClick={handleCloseModal}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2 style={{ fontSize: '1.25rem', fontWeight: '700' }}>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: '800' }}>
                 {editingRecord ? `Edit Medical Record (#${editingRecord.RecordID})` : 'New Clinical Visit Record'}
               </h2>
               <button className="btn-icon" onClick={handleCloseModal}><X size={18} /></button>
@@ -319,7 +337,7 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
                       className="form-control" 
                       value={formData.Prescription}
                       onChange={e => setFormData({ ...formData, Prescription: e.target.value })}
-                      placeholder="Medication name, dosage, frequency, duration..."
+                      placeholder="Medication name, dosage, frequency, duration (e.g. Amoxicillin 500mg TID for 7 days)..."
                       style={{ height: '90px' }}
                     />
                   </div>
@@ -330,7 +348,7 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
                       className="form-control" 
                       value={formData.Notes}
                       onChange={e => setFormData({ ...formData, Notes: e.target.value })}
-                      placeholder="Physician observations, vital signs, lab recommendations..."
+                      placeholder="Physician observations, vital signs, recommendations..."
                       style={{ height: '90px' }}
                     />
                   </div>
@@ -343,6 +361,35 @@ export default function MedicalRecordsManager({ onViewRecord, selectedPatientFil
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirmRec && (
+        <div className="modal-overlay" onClick={() => setDeleteConfirmRec(null)}>
+          <div className="modal-card" style={{ maxWidth: '440px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--accent-rose)' }}>
+                <AlertTriangle size={22} />
+                <h3 style={{ fontSize: '1.15rem', fontWeight: '800' }}>Confirm Deletion</h3>
+              </div>
+              <button className="btn-icon" onClick={() => setDeleteConfirmRec(null)}><X size={18} /></button>
+            </div>
+            <div className="modal-body">
+              <p style={{ color: 'var(--text-main)', marginBottom: '0.5rem' }}>
+                Are you sure you want to delete <strong>Medical Record #{deleteConfirmRec.RecordID}</strong>?
+              </p>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                Patient: {deleteConfirmRec.PatientName} • Date: {deleteConfirmRec.VisitDate}
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn-secondary" onClick={() => setDeleteConfirmRec(null)}>Cancel</button>
+              <button className="btn-danger" onClick={confirmDelete} style={{ padding: '0.65rem 1.1rem' }}>
+                <Trash2 size={16} /> Yes, Delete Record
+              </button>
+            </div>
           </div>
         </div>
       )}

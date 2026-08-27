@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { ShieldCheck, UserCheck, Lock, UserPlus, AlertCircle, CheckCircle } from 'lucide-react';
+import { ShieldCheck, UserCheck, Lock, UserPlus, AlertCircle, CheckCircle, X, Eye, EyeOff } from 'lucide-react';
 
-export default function LoginModal({ onLoginSuccess }) {
+export default function LoginModal({ onLoginSuccess, onClose }) {
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   
   // Sign up specific fields
   const [fullName, setFullName] = useState('');
@@ -38,10 +39,10 @@ export default function LoginModal({ onLoginSuccess }) {
       if (res.ok) {
         onLoginSuccess(data.user);
       } else {
-        setError(data.error || 'Authentication failed');
+        setError(data.error || 'Authentication failed. Please check your credentials.');
       }
     } catch (err) {
-      setError('Failed to connect to authentication server');
+      setError('Unable to connect to authentication server. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -76,7 +77,7 @@ export default function LoginModal({ onLoginSuccess }) {
         setSuccessMsg('Account created successfully! Logging you in...');
         setTimeout(() => {
           onLoginSuccess(data.user);
-        }, 1000);
+        }, 800);
       } else {
         setError(data.error || 'Registration failed');
       }
@@ -94,39 +95,74 @@ export default function LoginModal({ onLoginSuccess }) {
   };
 
   return (
-    <div className="modal-overlay" style={{ background: 'rgba(5, 8, 16, 0.85)' }}>
-      <div className="modal-card" style={{ maxWidth: '480px' }}>
-        <div style={{ padding: '1.75rem 2rem 1rem 2rem', textAlign: 'center' }}>
-          <div style={{ width: '56px', height: '56px', background: 'linear-gradient(135deg, var(--primary), var(--accent-teal))', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', justifySelf: 'center', justifyContent: 'center', color: '#fff', margin: '0 auto 0.75rem auto', boxShadow: 'var(--shadow-glow)' }}>
-            <ShieldCheck size={32} />
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-card" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
+        {/* Modal Top Header with Close Button */}
+        <div style={{ padding: '1.5rem 1.75rem 0.75rem 1.75rem', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ width: '44px', height: '44px', background: 'linear-gradient(135deg, var(--primary), var(--accent-teal))', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: 'var(--shadow-glow)' }}>
+              <ShieldCheck size={26} />
+            </div>
+            <div>
+              <h2 style={{ fontSize: '1.35rem', fontWeight: '800', letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
+                {isSignUp ? 'Create Account' : 'Portal Sign In'}
+              </h2>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                {isSignUp ? 'New patient or clinical registration' : 'Access clinical records & portal features'}
+              </p>
+            </div>
           </div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: '800', letterSpacing: '-0.02em' }}>
-            {isSignUp ? 'Create EHR Account' : 'EHR Portal Login'}
-          </h2>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-            {isSignUp ? 'Register as a new patient or clinical administrator' : 'Select a quick demo role or sign in with your credentials'}
-          </p>
+          {onClose && (
+            <button 
+              className="btn-icon" 
+              onClick={onClose}
+              title="Close modal and view landing page"
+              aria-label="Close"
+            >
+              <X size={18} />
+            </button>
+          )}
         </div>
 
         {/* Tab Toggle: Sign In vs Sign Up */}
-        <div style={{ display: 'flex', borderBottom: '1px solid var(--border-color)', margin: '0 2rem' }}>
+        <div style={{ display: 'flex', borderBottom: '1px solid var(--border-color)', margin: '0.5rem 1.75rem 0 1.75rem' }}>
           <button 
             type="button"
-            style={{ flex: 1, padding: '0.75rem', background: 'none', border: 'none', borderBottom: !isSignUp ? '2px solid var(--primary)' : '2px solid transparent', color: !isSignUp ? 'var(--text-main)' : 'var(--text-muted)', fontWeight: '700', cursor: 'pointer' }}
+            style={{ 
+              flex: 1, 
+              padding: '0.65rem', 
+              background: 'none', 
+              border: 'none', 
+              borderBottom: !isSignUp ? '2px solid var(--primary)' : '2px solid transparent', 
+              color: !isSignUp ? 'var(--text-main)' : 'var(--text-muted)', 
+              fontWeight: '700', 
+              fontSize: '0.9rem',
+              cursor: 'pointer' 
+            }}
             onClick={() => { setIsSignUp(false); setError(null); }}
           >
             Sign In
           </button>
           <button 
             type="button"
-            style={{ flex: 1, padding: '0.75rem', background: 'none', border: 'none', borderBottom: isSignUp ? '2px solid var(--primary)' : '2px solid transparent', color: isSignUp ? 'var(--text-main)' : 'var(--text-muted)', fontWeight: '700', cursor: 'pointer' }}
+            style={{ 
+              flex: 1, 
+              padding: '0.65rem', 
+              background: 'none', 
+              border: 'none', 
+              borderBottom: isSignUp ? '2px solid var(--primary)' : '2px solid transparent', 
+              color: isSignUp ? 'var(--text-main)' : 'var(--text-muted)', 
+              fontWeight: '700', 
+              fontSize: '0.9rem',
+              cursor: 'pointer' 
+            }}
             onClick={() => { setIsSignUp(true); setError(null); }}
           >
-            Sign Up
+            Register / Sign Up
           </button>
         </div>
 
-        <div className="modal-body" style={{ padding: '1.25rem 2rem 2rem 2rem' }}>
+        <div className="modal-body" style={{ padding: '1.25rem 1.75rem 1.75rem 1.75rem' }}>
           {error && (
             <div style={{ background: 'rgba(244, 63, 94, 0.15)', border: '1px solid var(--accent-rose)', color: 'var(--accent-rose)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', fontSize: '0.85rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <AlertCircle size={16} /> {error}
@@ -144,39 +180,39 @@ export default function LoginModal({ onLoginSuccess }) {
             <div>
               {/* Quick Demo Preset Accounts */}
               <div style={{ marginBottom: '1.25rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem' }}>
-                  ⚡ Quick Demo Logins:
+                <span style={{ fontSize: '0.75rem', fontWeight: '800', textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '0.5rem', letterSpacing: '0.04em' }}>
+                  ⚡ Quick 1-Click Demo Accounts:
                 </span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   <button 
                     type="button" 
                     className="btn-secondary" 
-                    style={{ width: '100%', justifyContent: 'space-between', padding: '0.6rem 0.85rem' }}
+                    style={{ width: '100%', justifyContent: 'space-between', padding: '0.65rem 0.85rem' }}
                     onClick={() => handleQuickLogin('admin@ehr.com', 'admin123')}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: '700' }}>
                       <UserCheck size={16} className="text-primary" /> Admin / Physician
                     </span>
-                    <span className="badge badge-purple">Full Access</span>
+                    <span className="badge badge-purple">Full Clinical Access</span>
                   </button>
 
                   <button 
                     type="button" 
                     className="btn-secondary" 
-                    style={{ width: '100%', justifyContent: 'space-between', padding: '0.6rem 0.85rem' }}
+                    style={{ width: '100%', justifyContent: 'space-between', padding: '0.65rem 0.85rem' }}
                     onClick={() => handleQuickLogin('john.doe@example.com', 'patient123')}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: '700' }}>
                       <UserCheck size={16} style={{ color: 'var(--accent-emerald)' }} /> Patient (John Doe)
                     </span>
-                    <span className="badge badge-blue">Personal View</span>
+                    <span className="badge badge-blue">Patient Records</span>
                   </button>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', margin: '1rem 0', color: 'var(--text-dim)', fontSize: '0.75rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', margin: '1.15rem 0', color: 'var(--text-dim)', fontSize: '0.75rem' }}>
                 <div style={{ flex: 1, height: '1px', background: 'var(--border-color)' }}></div>
-                <span style={{ padding: '0 0.5rem', textTransform: 'uppercase' }}>or sign in below</span>
+                <span style={{ padding: '0 0.65rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>or sign in below</span>
                 <div style={{ flex: 1, height: '1px', background: 'var(--border-color)' }}></div>
               </div>
 
@@ -195,18 +231,29 @@ export default function LoginModal({ onLoginSuccess }) {
 
                 <div className="form-group" style={{ marginBottom: '1.25rem' }}>
                   <label>Password</label>
-                  <input 
-                    type="password" 
-                    className="form-control" 
-                    required 
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                  />
+                  <div style={{ position: 'relative' }}>
+                    <input 
+                      type={showPassword ? 'text' : 'password'} 
+                      className="form-control" 
+                      required 
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      style={{ paddingRight: '2.5rem' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
                 </div>
 
                 <button type="submit" className="btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '0.85rem' }} disabled={loading}>
-                  <Lock size={16} /> {loading ? 'Signing in...' : 'Sign In to EHR System'}
+                  <Lock size={16} /> {loading ? 'Authenticating...' : 'Sign In to Portal'}
                 </button>
               </form>
             </div>
@@ -215,26 +262,26 @@ export default function LoginModal({ onLoginSuccess }) {
             <form onSubmit={handleSignUp}>
               <div className="form-grid">
                 <div className="form-group full-width">
-                  <label>Full Name *</label>
+                  <label>Full Legal Name *</label>
                   <input 
                     type="text" 
                     className="form-control" 
                     required 
                     value={fullName}
                     onChange={e => setFullName(e.target.value)}
-                    placeholder="e.g. Michael Scott"
+                    placeholder="e.g. Robert Jackson"
                   />
                 </div>
 
                 <div className="form-group full-width">
-                  <label>Role / Account Type *</label>
+                  <label>Account Role *</label>
                   <select 
                     className="form-control" 
                     value={role} 
                     onChange={e => setRole(e.target.value)}
                   >
-                    <option value="Patient">Patient Account</option>
-                    <option value="Admin">Physician / Clinical Administrator</option>
+                    <option value="Patient">Patient Account (Personal Health Records)</option>
+                    <option value="Admin">Physician / Clinical Administrator (Full Access)</option>
                   </select>
                 </div>
 
@@ -246,7 +293,7 @@ export default function LoginModal({ onLoginSuccess }) {
                     required 
                     value={email}
                     onChange={e => setEmail(e.target.value)}
-                    placeholder="e.g. michael.scott@example.com"
+                    placeholder="e.g. r.jackson@example.com"
                   />
                 </div>
 
@@ -258,7 +305,7 @@ export default function LoginModal({ onLoginSuccess }) {
                     required 
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    placeholder="Choose a strong password"
+                    placeholder="Choose a secure password"
                   />
                 </div>
 
@@ -300,13 +347,13 @@ export default function LoginModal({ onLoginSuccess }) {
                     </div>
 
                     <div className="form-group full-width">
-                      <label>Address</label>
+                      <label>Residential Address</label>
                       <input 
                         type="text" 
                         className="form-control" 
                         value={address}
                         onChange={e => setAddress(e.target.value)}
-                        placeholder="City, State / Residential address"
+                        placeholder="Street Address, City, State"
                       />
                     </div>
                   </>
@@ -314,7 +361,7 @@ export default function LoginModal({ onLoginSuccess }) {
               </div>
 
               <button type="submit" className="btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '0.85rem', marginTop: '1.25rem' }} disabled={loading}>
-                <UserPlus size={16} /> {loading ? 'Registering Account...' : 'Complete Sign Up'}
+                <UserPlus size={16} /> {loading ? 'Registering Account...' : 'Complete Registration'}
               </button>
             </form>
           )}

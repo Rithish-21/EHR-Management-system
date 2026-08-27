@@ -18,52 +18,117 @@ export default function Background3D() {
     };
     window.addEventListener('resize', handleResize);
 
-    // Aurora blobs – large soft gradients that drift across the background
-    const auroraBlobs = [
-      { x: 0.2, y: 0.3, radius: 0.35, color: [6, 182, 212], speed: 0.0003, phase: 0 },
-      { x: 0.7, y: 0.6, radius: 0.4, color: [99, 102, 241], speed: 0.00025, phase: 2 },
-      { x: 0.5, y: 0.15, radius: 0.3, color: [16, 185, 129], speed: 0.00035, phase: 4 },
-      { x: 0.85, y: 0.25, radius: 0.25, color: [139, 92, 246], speed: 0.0002, phase: 1.5 },
+    // Precise ECG waveform math (scaled and proportioned for sleek aesthetics)
+    const getEcgDisplacement = (phase) => {
+      const p = ((phase % 1) + 1) % 1;
+
+      // 1. Isoelectric baseline: 0..0.12
+      if (p < 0.12) return 0;
+
+      // 2. P wave (smooth dome arch): 0.12..0.22
+      if (p >= 0.12 && p < 0.22) {
+        const u = (p - 0.12) / 0.10;
+        return Math.sin(u * Math.PI) * 0.30;
+      }
+
+      // 3. PR segment: 0.22..0.28
+      if (p >= 0.22 && p < 0.28) return 0;
+
+      // 4. Q dip: 0.28..0.32
+      if (p >= 0.28 && p < 0.32) {
+        const u = (p - 0.28) / 0.04;
+        return -Math.sin(u * Math.PI) * 0.24;
+      }
+
+      // 5. R sharp spike up and down to S: 0.32..0.40
+      if (p >= 0.32 && p < 0.40) {
+        const u = (p - 0.32) / 0.08;
+        if (u < 0.35) {
+          return (u / 0.35) * 1.1;
+        } else {
+          const d = (u - 0.35) / 0.65;
+          return 1.1 - d * 1.75; // reaches -0.65
+        }
+      }
+
+      // 6. S wave recovery: 0.40..0.45
+      if (p >= 0.40 && p < 0.45) {
+        const u = (p - 0.40) / 0.05;
+        return -0.65 * (1 - u);
+      }
+
+      // 7. ST segment: 0.45..0.50
+      if (p >= 0.45 && p < 0.50) return 0;
+
+      // 8. T wave (smooth prominent arch): 0.50..0.72
+      if (p >= 0.50 && p < 0.72) {
+        const u = (p - 0.50) / 0.22;
+        return Math.sin(u * Math.PI) * 0.50;
+      }
+
+      // 9. Baseline rest: 0.72..1.0
+      return 0;
+    };
+
+    // Compact, sleek multi-track parameters with reduced amplitude and refined opacities
+    const tracks = [
+      {
+        id: 'top',
+        yOffsetPercent: -0.14, // sleek upper tier
+        zDepth: 250,
+        amplitude: 38,        // reduced size
+        wavelength: 440,
+        speed: 0.0010,
+        color: [139, 92, 246], // Purple / Indigo
+        glowAlpha: 0.04,
+        beamAlpha: 0.18,
+        coreAlpha: 0.30,
+        lineWidth: 1.0,
+        hasTravelingLight: false
+      },
+      {
+        id: 'main',
+        yOffsetPercent: 0.0,  // center tier
+        zDepth: 0,
+        amplitude: 75,        // reduced size (compact & elegant)
+        wavelength: 400,
+        speed: 0.0016,
+        color: [0, 240, 255], // Bright Neon Cyan
+        glowAlpha: 0.08,
+        beamAlpha: 0.38,
+        coreAlpha: 0.65,
+        lineWidth: 1.8,
+        hasTravelingLight: true
+      },
+      {
+        id: 'bottom',
+        yOffsetPercent: 0.15, // sleek lower tier
+        zDepth: 180,
+        amplitude: 32,        // reduced size
+        wavelength: 390,
+        speed: 0.0013,
+        color: [6, 182, 212], // Deep Teal / Cyan
+        glowAlpha: 0.03,
+        beamAlpha: 0.16,
+        coreAlpha: 0.28,
+        lineWidth: 0.9,
+        hasTravelingLight: false
+      }
     ];
 
-    // 3D particle network
-    const numParticles = 80;
-    const particles = [];
-
-    for (let i = 0; i < numParticles; i++) {
-      const colorSet = [
-        [6, 182, 212],    // cyan
-        [99, 102, 241],   // indigo
-        [16, 185, 129],   // emerald
-        [139, 92, 246],   // purple
-        [59, 130, 246],   // blue
-      ];
-      const color = colorSet[i % colorSet.length];
-      particles.push({
-        x: (Math.random() - 0.5) * width * 1.6,
-        y: (Math.random() - 0.5) * height * 1.6,
-        z: Math.random() * width,
-        radius: Math.random() * 2 + 1,
-        vx: (Math.random() - 0.5) * 0.3,
-        vy: (Math.random() - 0.5) * 0.3,
-        vz: (Math.random() - 0.5) * 0.4,
-        color,
+    // Floating 3D stars & bokeh light points with subtle opacity
+    const numStars = 45;
+    const stars = [];
+    for (let i = 0; i < numStars; i++) {
+      stars.push({
+        x: (Math.random() - 0.5) * 2000,
+        y: (Math.random() - 0.5) * 1200,
+        z: Math.random() * 800,
+        size: Math.random() * 1.5 + 0.5,
+        speedX: (Math.random() - 0.5) * 0.2,
+        speedY: (Math.random() - 0.5) * 0.12,
         pulseOffset: Math.random() * Math.PI * 2,
-      });
-    }
-
-    // Floating orbs – larger glowing spheres
-    const orbs = [];
-    for (let i = 0; i < 5; i++) {
-      orbs.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        baseRadius: 30 + Math.random() * 50,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: (Math.random() - 0.5) * 0.25,
-        color: [[6, 182, 212], [99, 102, 241], [16, 185, 129], [139, 92, 246], [59, 130, 246]][i],
-        pulseSpeed: 0.008 + Math.random() * 0.006,
-        phase: Math.random() * Math.PI * 2,
+        color: i % 3 === 0 ? [0, 240, 255] : i % 3 === 1 ? [165, 180, 252] : [56, 189, 248]
       });
     }
 
@@ -72,173 +137,199 @@ export default function Background3D() {
     const render = () => {
       time += 1;
 
-      // ── Deep gradient background ──
-      const bgGrad = ctx.createLinearGradient(0, 0, width * 0.3, height);
-      bgGrad.addColorStop(0, '#030712');
-      bgGrad.addColorStop(0.4, '#0a0f1e');
-      bgGrad.addColorStop(0.7, '#0c1029');
-      bgGrad.addColorStop(1, '#060a15');
+      // ── Deep Navy Vignette Background ──
+      const bgGrad = ctx.createRadialGradient(
+        width * 0.5, height * 0.5, 80,
+        width * 0.5, height * 0.5, Math.max(width, height) * 0.85
+      );
+      bgGrad.addColorStop(0, '#04132e');
+      bgGrad.addColorStop(0.35, '#020b1c');
+      bgGrad.addColorStop(0.7, '#010610');
+      bgGrad.addColorStop(1, '#000207');
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
-      // ── Aurora blobs ──
-      for (const blob of auroraBlobs) {
-        const bx = (blob.x + Math.sin(time * blob.speed + blob.phase) * 0.08) * width;
-        const by = (blob.y + Math.cos(time * blob.speed * 0.7 + blob.phase) * 0.06) * height;
-        const br = blob.radius * Math.min(width, height);
-        const pulse = 1 + Math.sin(time * 0.005 + blob.phase) * 0.15;
+      // ── Subtle Central Glow Backlight ──
+      const centerPulse = 1 + Math.sin(time * 0.02) * 0.08;
+      const glowGrad = ctx.createRadialGradient(
+        width * 0.5, height * 0.5, 0,
+        width * 0.5, height * 0.5, width * 0.45 * centerPulse
+      );
+      glowGrad.addColorStop(0, 'rgba(0, 240, 255, 0.04)');
+      glowGrad.addColorStop(0.35, 'rgba(99, 102, 241, 0.02)');
+      glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glowGrad;
+      ctx.fillRect(0, 0, width, height);
 
-        const grad = ctx.createRadialGradient(bx, by, 0, bx, by, br * pulse);
-        const [r, g, b] = blob.color;
-        grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.08)`);
-        grad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, 0.03)`);
-        grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      // ── Faint 3D Perspective Medical Grid ──
+      ctx.lineWidth = 0.35;
+      const gridSize = 45;
+      const gridOffset = (time * 0.18) % gridSize;
 
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, width, height);
-      }
-
-      // ── Subtle grid ──
-      ctx.lineWidth = 0.3;
-      ctx.strokeStyle = 'rgba(99, 102, 241, 0.03)';
-      const gridSize = 60;
-      for (let x = 0; x < width; x += gridSize) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
-      }
       for (let y = 0; y < height; y += gridSize) {
+        const distFromCenter = Math.abs(y - height * 0.5) / (height * 0.5);
+        const alpha = Math.max(0.008, (1 - distFromCenter) * 0.035);
+        ctx.strokeStyle = `rgba(56, 189, 248, ${alpha})`;
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(width, y);
         ctx.stroke();
       }
 
-      // ── Floating glow orbs ──
-      for (const orb of orbs) {
-        orb.x += orb.vx;
-        orb.y += orb.vy;
-
-        // Bounce off edges softly
-        if (orb.x < -100) orb.vx = Math.abs(orb.vx);
-        if (orb.x > width + 100) orb.vx = -Math.abs(orb.vx);
-        if (orb.y < -100) orb.vy = Math.abs(orb.vy);
-        if (orb.y > height + 100) orb.vy = -Math.abs(orb.vy);
-
-        const pulse = 1 + Math.sin(time * orb.pulseSpeed + orb.phase) * 0.3;
-        const r = orb.baseRadius * pulse;
-        const [cr, cg, cb] = orb.color;
-
-        // Outer glow
-        const outerGrad = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r * 3);
-        outerGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0.06)`);
-        outerGrad.addColorStop(0.5, `rgba(${cr}, ${cg}, ${cb}, 0.02)`);
-        outerGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-        ctx.fillStyle = outerGrad;
+      for (let x = -gridSize; x < width + gridSize; x += gridSize) {
+        const drawX = x - gridOffset;
+        const distFromCenter = Math.abs(drawX - width * 0.5) / (width * 0.5);
+        const alpha = Math.max(0.006, (1 - distFromCenter) * 0.028);
+        ctx.strokeStyle = `rgba(0, 240, 255, ${alpha})`;
         ctx.beginPath();
-        ctx.arc(orb.x, orb.y, r * 3, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Inner core
-        const innerGrad = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r);
-        innerGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0.15)`);
-        innerGrad.addColorStop(0.6, `rgba(${cr}, ${cg}, ${cb}, 0.05)`);
-        innerGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-        ctx.fillStyle = innerGrad;
-        ctx.beginPath();
-        ctx.arc(orb.x, orb.y, r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(drawX, 0);
+        ctx.lineTo(drawX, height);
+        ctx.stroke();
       }
 
-      // ── 3D Particle Network ──
+      // ── 3D Camera Setup ──
       const cx = width / 2;
       const cy = height / 2;
-      const focalLength = width * 0.8;
-      const rotAngle = time * 0.002;
-      const cosA = Math.cos(rotAngle);
-      const sinA = Math.sin(rotAngle);
+      const fov = 750;
 
-      const projected = [];
+      // ── Render 3D Multi-Track ECG Waveforms ──
+      for (const track of tracks) {
+        const z = track.zDepth;
+        const scale = fov / (fov + z);
+        const trackBaseY = cy + (height * track.yOffsetPercent) * scale;
+        const trackAmp = track.amplitude * scale;
 
-      for (const p of particles) {
-        // Organic floating motion
-        p.x += p.vx + Math.sin(time * 0.003 + p.pulseOffset) * 0.08;
-        p.y += p.vy + Math.cos(time * 0.004 + p.pulseOffset) * 0.08;
-        p.z += p.vz;
+        const points = [];
+        const step = 3;
+        const totalPoints = Math.ceil(width / step) + 12;
 
-        // Wrap boundaries
-        if (p.x < -width) p.x = width;
-        if (p.x > width) p.x = -width;
-        if (p.y < -height) p.y = height;
-        if (p.y > height) p.y = -height;
-        if (p.z < 0) p.z = width;
-        if (p.z > width) p.z = 0;
+        const wavelength = track.wavelength * scale;
+        const currentPhaseOffset = time * track.speed;
 
-        // Y-axis rotation
-        const rx = p.x * cosA - p.z * sinA;
-        const rz = p.x * sinA + p.z * cosA + focalLength;
+        for (let i = 0; i <= totalPoints; i++) {
+          const x = (i - 6) * step;
+          const phase = (x / wavelength) - currentPhaseOffset;
+          const displacement = getEcgDisplacement(phase);
+          const y = trackBaseY - displacement * trackAmp;
+          points.push({ x, y });
+        }
 
-        const scale = focalLength / Math.max(rz, 1);
-        const px = cx + rx * scale;
-        const py = cy + p.y * scale;
+        const [r, g, b] = track.color;
 
-        projected.push({ x: px, y: py, scale, color: p.color, radius: p.radius });
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
 
-        // Pulsing particle size
-        const pulse = 1 + Math.sin(time * 0.04 + p.pulseOffset) * 0.3;
-        const size = Math.max(p.radius * scale * 0.7 * pulse, 0.3);
-        const alpha = Math.min(Math.max((scale - 0.2) * 1.0, 0.05), 0.7);
-
-        const [cr, cg, cb] = p.color;
-
-        // Glow halo
-        ctx.globalAlpha = alpha * 0.3;
+        // 1. Soft Volumetric Outer Glow
+        ctx.lineWidth = track.lineWidth * 3.5;
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${track.glowAlpha})`;
         ctx.beginPath();
-        ctx.arc(px, py, size * 4, 0, Math.PI * 2);
-        const haloGrad = ctx.createRadialGradient(px, py, 0, px, py, size * 4);
-        haloGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0.3)`);
-        haloGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-        ctx.fillStyle = haloGrad;
-        ctx.fill();
+        for (let i = 0; i < points.length; i++) {
+          if (i === 0) ctx.moveTo(points[i].x, points[i].y);
+          else ctx.lineTo(points[i].x, points[i].y);
+        }
+        ctx.stroke();
 
-        // Bright core
-        ctx.globalAlpha = alpha;
-        ctx.beginPath();
-        ctx.arc(px, py, size, 0, Math.PI * 2);
-        ctx.fillStyle = `rgb(${cr}, ${cg}, ${cb})`;
-        ctx.fill();
-      }
+        // 2. High-Vibrancy Neon Beam Stroke
+        ctx.lineWidth = track.lineWidth * 1.5;
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${track.beamAlpha})`;
+        ctx.stroke();
 
-      // Connection lines
-      ctx.lineWidth = 0.6;
-      for (let i = 0; i < projected.length; i++) {
-        for (let j = i + 1; j < projected.length; j++) {
-          const p1 = projected[i];
-          const p2 = projected[j];
-          const dx = p1.x - p2.x;
-          const dy = p1.y - p2.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
+        // 3. Crisp Inner Core Line
+        ctx.lineWidth = track.lineWidth;
+        ctx.strokeStyle = track.id === 'main' 
+          ? `rgba(255, 255, 255, ${track.coreAlpha})` 
+          : `rgba(${r}, ${g}, ${b}, ${track.coreAlpha})`;
+        ctx.stroke();
+        ctx.restore();
 
-          if (dist < 130) {
-            const lineAlpha = (1 - dist / 130) * 0.12;
-            const [r, g, b] = p1.color;
-            ctx.globalAlpha = lineAlpha;
-            ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
-            ctx.beginPath();
-            ctx.moveTo(p1.x, p1.y);
-            ctx.lineTo(p2.x, p2.y);
-            ctx.stroke();
-          }
+        // ── Real-Time Traveling Electrical Spark (Hero Center Track) ──
+        if (track.hasTravelingLight) {
+          const pulseProgress = ((time * 0.0016) % 1);
+          const pulseX = width * pulseProgress;
+          const currentWavePhase = (pulseX / wavelength) - currentPhaseOffset;
+          const pulseY = trackBaseY - getEcgDisplacement(currentWavePhase) * trackAmp;
+
+          // Glowing Spark Corona
+          const coronaGrad = ctx.createRadialGradient(pulseX, pulseY, 0, pulseX, pulseY, 20);
+          coronaGrad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+          coronaGrad.addColorStop(0.25, 'rgba(0, 240, 255, 0.55)');
+          coronaGrad.addColorStop(0.6, 'rgba(14, 165, 233, 0.2)');
+          coronaGrad.addColorStop(1, 'rgba(0, 240, 255, 0)');
+          ctx.fillStyle = coronaGrad;
+          ctx.beginPath();
+          ctx.arc(pulseX, pulseY, 20, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Center White Core
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.beginPath();
+          ctx.arc(pulseX, pulseY, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Left and Right Node Beacons
+          const leftNodeX = width * 0.04;
+          const leftNodeY = trackBaseY;
+          const rightNodeX = width * 0.96;
+          const rightNodeY = trackBaseY;
+
+          // Left Node Glow
+          const leftGrad = ctx.createRadialGradient(leftNodeX, leftNodeY, 0, leftNodeX, leftNodeY, 12);
+          leftGrad.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+          leftGrad.addColorStop(0.4, 'rgba(0, 240, 255, 0.35)');
+          leftGrad.addColorStop(1, 'rgba(0, 240, 255, 0)');
+          ctx.fillStyle = leftGrad;
+          ctx.beginPath();
+          ctx.arc(leftNodeX, leftNodeY, 12, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Right Node Glow
+          const rightGrad = ctx.createRadialGradient(rightNodeX, rightNodeY, 0, rightNodeX, rightNodeY, 12);
+          rightGrad.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+          rightGrad.addColorStop(0.4, 'rgba(0, 240, 255, 0.35)');
+          rightGrad.addColorStop(1, 'rgba(0, 240, 255, 0)');
+          ctx.fillStyle = rightGrad;
+          ctx.beginPath();
+          ctx.arc(rightNodeX, rightNodeY, 12, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
 
-      ctx.globalAlpha = 1.0;
+      // ── Floating 3D Star & Bokeh Particles ──
+      for (const star of stars) {
+        star.x += star.speedX;
+        star.y += star.speedY;
 
-      // ── Vignette overlay for depth ──
-      const vignette = ctx.createRadialGradient(cx, cy, height * 0.3, cx, cy, Math.max(width, height) * 0.75);
+        if (star.x < -1000) star.x = 1000;
+        if (star.x > 1000) star.x = -1000;
+        if (star.y < -600) star.y = 600;
+        if (star.y > 600) star.y = -600;
+
+        const scale = fov / (fov + star.z);
+        const px = cx + star.x * scale;
+        const py = cy + star.y * scale;
+
+        const pulse = 1 + Math.sin(time * 0.03 + star.pulseOffset) * 0.35;
+        const alpha = Math.min(Math.max((scale - 0.2) * 0.22, 0.02), 0.35) * pulse;
+
+        const [r, g, b] = star.color;
+
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.25})`;
+        ctx.beginPath();
+        ctx.arc(px, py, star.size * scale * 2 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, star.size * scale * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // ── Vignette Overlay ──
+      const vignette = ctx.createRadialGradient(cx, cy, height * 0.4, cx, cy, Math.max(width, height) * 0.75);
       vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vignette.addColorStop(1, 'rgba(3, 7, 18, 0.5)');
+      vignette.addColorStop(0.75, 'rgba(1, 4, 12, 0.4)');
+      vignette.addColorStop(1, 'rgba(0, 2, 6, 0.85)');
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, width, height);
 

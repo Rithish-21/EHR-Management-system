@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { User, Calendar, FileText, Stethoscope, Phone, Mail, MapPin, Pill, Printer, Shield } from 'lucide-react';
+import { User, Calendar, FileText, Stethoscope, Phone, Mail, MapPin, Pill, Printer, Shield, ShieldCheck } from 'lucide-react';
 
-export default function PatientPortal({ user, onViewRecord }) {
+export default function PatientPortal({ user, onViewRecord, showToast }) {
   const [patientData, setPatientData] = useState(null);
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,7 +25,7 @@ export default function PatientPortal({ user, onViewRecord }) {
           setDoctors(docs);
         }
       } catch (err) {
-        console.error('Failed to load patient portal data', err);
+        if (showToast) showToast('error', 'Failed to load health records portal', 'Portal Error');
       } finally {
         setLoading(false);
       }
@@ -34,14 +34,14 @@ export default function PatientPortal({ user, onViewRecord }) {
     fetchPatientPortalData();
   }, [user]);
 
-  if (loading) return <div className="empty-state">Loading your health portal...</div>;
+  if (loading) return <div className="empty-state">Loading your personalized health portal...</div>;
 
   if (!patientData) {
     return (
       <div className="empty-state">
-        <Shield size={36} className="text-primary" />
+        <Shield size={40} className="text-primary" />
         <h2>Patient Account Not Linked</h2>
-        <p>Your user profile is not linked to a specific patient ID in the database.</p>
+        <p>Your user profile is not currently linked to a registered patient ID in the database.</p>
       </div>
     );
   }
@@ -63,35 +63,35 @@ export default function PatientPortal({ user, onViewRecord }) {
 
       {/* Patient Profile Card */}
       <div className="table-container" style={{ padding: '1.5rem', marginBottom: '2rem' }}>
-        <h2 style={{ fontSize: '1.1rem', fontWeight: '700', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Shield size={18} className="text-primary" />
-          Personal Demographics
+        <h2 style={{ fontSize: '1.15rem', fontWeight: '800', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <ShieldCheck size={20} className="text-primary" />
+          Personal Demographics & Identification
         </h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem' }}>
           <div>
-            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '700' }}>Date of Birth</div>
+            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '800' }}>Date of Birth</div>
             <div style={{ fontWeight: '700', marginTop: '0.2rem' }}>{patientData.DateOfBirth}</div>
           </div>
           <div>
-            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '700' }}>Gender</div>
+            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '800' }}>Gender</div>
             <span className="badge badge-blue" style={{ marginTop: '0.2rem' }}>{patientData.Gender}</span>
           </div>
           <div>
-            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '700' }}>Phone</div>
+            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '800' }}>Phone</div>
             <div style={{ fontSize: '0.9rem', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-              <Phone size={14} /> {patientData.PhoneNumber || 'N/A'}
+              <Phone size={14} className="text-primary" /> {patientData.PhoneNumber || 'N/A'}
             </div>
           </div>
           <div>
-            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '700' }}>Email</div>
+            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '800' }}>Email</div>
             <div style={{ fontSize: '0.9rem', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-              <Mail size={14} /> {patientData.Email || 'N/A'}
+              <Mail size={14} className="text-primary" /> {patientData.Email || 'N/A'}
             </div>
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
-            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '700' }}>Address</div>
+            <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: '800' }}>Address</div>
             <div style={{ fontSize: '0.9rem', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-              <MapPin size={14} /> {patientData.Address || 'No address registered'}
+              <MapPin size={14} className="text-primary" /> {patientData.Address || 'No residential address registered'}
             </div>
           </div>
         </div>
@@ -100,9 +100,9 @@ export default function PatientPortal({ user, onViewRecord }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem' }}>
         {/* Personal Medical History & Visit Records */}
         <div className="table-container" style={{ padding: '1.5rem' }}>
-          <h2 style={{ fontSize: '1.1rem', fontWeight: '700', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <h2 style={{ fontSize: '1.15rem', fontWeight: '800', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <FileText size={18} className="text-primary" />
-            My Consultation History & Prescriptions
+            My Consultation History & Prescriptions ({patientData.medicalRecords?.length || 0})
           </h2>
 
           {patientData.medicalRecords && patientData.medicalRecords.length > 0 ? (
@@ -117,19 +117,19 @@ export default function PatientPortal({ user, onViewRecord }) {
                     padding: '1.25rem'
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', alignItems: 'center' }}>
                     <span className="badge badge-purple">Visit Date: {rec.VisitDate}</span>
                     <button className="btn-secondary" style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem' }} onClick={() => onViewRecord(rec)}>
-                      <Printer size={14} /> Print Summary
+                      <Printer size={13} /> Print Summary
                     </button>
                   </div>
 
-                  <div style={{ fontSize: '1rem', fontWeight: '700', color: 'var(--accent-teal)', marginBottom: '0.4rem' }}>
+                  <div style={{ fontSize: '1rem', fontWeight: '800', color: 'var(--accent-teal)', marginBottom: '0.4rem' }}>
                     Diagnosis: {rec.Diagnosis}
                   </div>
 
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
-                    <strong>Attending Physician:</strong> {rec.DoctorName ? `${rec.DoctorName} (${rec.DoctorSpecialty || 'General'})` : 'Unassigned'}
+                    <strong>Attending Specialist:</strong> {rec.DoctorName ? `${rec.DoctorName} (${rec.DoctorSpecialty || 'General'})` : 'Unassigned'}
                   </div>
 
                   {rec.Prescription && (
@@ -145,16 +145,16 @@ export default function PatientPortal({ user, onViewRecord }) {
             </div>
           ) : (
             <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>
-              No medical records found for your account.
+              No medical consultation records found for your account.
             </div>
           )}
         </div>
 
         {/* Available Attending Doctors Directory */}
         <div className="table-container" style={{ padding: '1.5rem' }}>
-          <h2 style={{ fontSize: '1.1rem', fontWeight: '700', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <h2 style={{ fontSize: '1.15rem', fontWeight: '800', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Stethoscope size={18} style={{ color: 'var(--accent-emerald)' }} />
-            Hospital Specialists Roster
+            Hospital Specialists & Physicians
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {doctors.map(d => (
@@ -162,11 +162,11 @@ export default function PatientPortal({ user, onViewRecord }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
                     <div style={{ fontWeight: '700' }}>{d.FullName}</div>
-                    <span className="badge badge-purple" style={{ marginTop: '0.2rem' }}>{d.Specialty}</span>
+                    <span className="badge badge-purple" style={{ marginTop: '0.25rem' }}>{d.Specialty}</span>
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                    {d.PhoneNumber && <div><Phone size={12} style={{ display: 'inline' }} /> {d.PhoneNumber}</div>}
-                    {d.Email && <div><Mail size={12} style={{ display: 'inline' }} /> {d.Email}</div>}
+                    {d.PhoneNumber && <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Phone size={12} /> {d.PhoneNumber}</div>}
+                    {d.Email && <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Mail size={12} /> {d.Email}</div>}
                   </div>
                 </div>
               </div>

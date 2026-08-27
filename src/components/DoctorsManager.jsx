@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Stethoscope, Search, UserPlus, Edit3, Trash2, Phone, Mail, FileText, X } from 'lucide-react';
+import { Stethoscope, Search, UserPlus, Edit3, Trash2, Phone, Mail, FileText, X, AlertTriangle } from 'lucide-react';
 
-export default function DoctorsManager() {
+export default function DoctorsManager({ currentUser, showToast }) {
   const [doctors, setDoctors] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingDoctor, setEditingDoctor] = useState(null);
   const [viewDoctorDetails, setViewDoctorDetails] = useState(null);
+  const [deleteConfirmDoc, setDeleteConfirmDoc] = useState(null);
 
   const [formData, setFormData] = useState({
     FullName: '',
@@ -23,7 +24,7 @@ export default function DoctorsManager() {
       const data = await res.json();
       setDoctors(data);
     } catch (err) {
-      console.error('Failed to fetch doctors', err);
+      if (showToast) showToast('error', 'Failed to fetch doctors list', 'Fetch Error');
     } finally {
       setLoading(false);
     }
@@ -65,7 +66,7 @@ export default function DoctorsManager() {
       const data = await res.json();
       setViewDoctorDetails(data);
     } catch (err) {
-      alert('Failed to load doctor details');
+      if (showToast) showToast('error', 'Failed to load physician consultation history', 'Fetch Error');
     }
   };
 
@@ -82,30 +83,40 @@ export default function DoctorsManager() {
       });
 
       if (res.ok) {
+        if (showToast) {
+          showToast(
+            'success', 
+            editingDoctor ? `Doctor ${formData.FullName} updated successfully` : `Physician ${formData.FullName} added to roster`,
+            'Physician Saved'
+          );
+        }
         handleCloseModal();
         fetchDoctors();
       } else {
         const err = await res.json();
-        alert('Error: ' + err.error);
+        if (showToast) showToast('error', err.error || 'Failed to save doctor', 'Save Error');
       }
     } catch (err) {
-      alert('Failed to save doctor details');
+      if (showToast) showToast('error', 'Failed to save doctor record', 'Network Error');
     }
   };
 
-  const handleDelete = async (id, name) => {
-    if (window.confirm(`Are you sure you want to delete doctor "${name}"? Existing medical records will retain historical data with DoctorID set to NULL.`)) {
-      try {
-        const res = await fetch(`/api/doctors/${id}`, { method: 'DELETE' });
-        if (res.ok) {
-          fetchDoctors();
-        } else {
-          const err = await res.json();
-          alert('Error: ' + err.error);
+  const confirmDelete = async () => {
+    if (!deleteConfirmDoc) return;
+    try {
+      const res = await fetch(`/api/doctors/${deleteConfirmDoc.DoctorID}`, { method: 'DELETE' });
+      if (res.ok) {
+        if (showToast) {
+          showToast('success', `Physician "${deleteConfirmDoc.FullName}" removed from active roster.`, 'Doctor Removed');
         }
-      } catch (err) {
-        alert('Failed to delete doctor');
+        setDeleteConfirmDoc(null);
+        fetchDoctors();
+      } else {
+        const err = await res.json();
+        if (showToast) showToast('error', err.error || 'Failed to delete doctor', 'Delete Error');
       }
+    } catch (err) {
+      if (showToast) showToast('error', 'Failed to delete doctor', 'Network Error');
     }
   };
 
@@ -119,9 +130,11 @@ export default function DoctorsManager() {
           </h1>
           <p className="section-subtitle">Manage attending doctors and view associated medical consultations</p>
         </div>
-        <button className="btn-primary" onClick={() => handleOpenModal()}>
-          <UserPlus size={18} /> Add New Doctor
-        </button>
+        {currentUser?.Role === 'Admin' && (
+          <button className="btn-primary" onClick={() => handleOpenModal()}>
+            <UserPlus size={18} /> Add New Doctor
+          </button>
+        )}
       </div>
 
       <div className="controls-bar">
@@ -151,12 +164,12 @@ export default function DoctorsManager() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>Loading doctors roster...</td>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '2.5rem' }}>Loading doctors roster...</td>
               </tr>
             ) : doctors.length === 0 ? (
               <tr>
-                <td colSpan="6" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-                  No doctors found. Click "Add New Doctor" to register a physician.
+                <td colSpan="6" style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)' }}>
+                  No doctors found matching your search. Click "Add New Doctor" to register a physician.
                 </td>
               </tr>
             ) : (
@@ -177,15 +190,19 @@ export default function DoctorsManager() {
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: '0.4rem' }}>
-                      <button className="btn-icon" title="View Assigned Patients & Records" onClick={() => handleViewDetails(d)}>
+                      <button className="btn-icon" title="View Assigned Patients & Consultations" onClick={() => handleViewDetails(d)}>
                         <FileText size={16} className="text-primary" />
                       </button>
-                      <button className="btn-icon" title="Edit Doctor" onClick={() => handleOpenModal(d)}>
-                        <Edit3 size={16} />
-                      </button>
-                      <button className="btn-danger" title="Delete Doctor" onClick={() => handleDelete(d.DoctorID, d.FullName)}>
-                        <Trash2 size={14} />
-                      </button>
+                      {currentUser?.Role === 'Admin' && (
+                        <>
+                          <button className="btn-icon" title="Edit Doctor" onClick={() => handleOpenModal(d)}>
+                            <Edit3 size={16} />
+                          </button>
+                          <button className="btn-danger" title="Delete Doctor" onClick={() => setDeleteConfirmDoc(d)}>
+                            <Trash2 size={14} />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -197,10 +214,10 @@ export default function DoctorsManager() {
 
       {/* Add / Edit Doctor Modal */}
       {showModal && (
-        <div className="modal-overlay">
-          <div className="modal-card">
+        <div className="modal-overlay" onClick={handleCloseModal}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2 style={{ fontSize: '1.25rem', fontWeight: '700' }}>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: '800' }}>
                 {editingDoctor ? `Edit Doctor Info (#${editingDoctor.DoctorID})` : 'Register New Doctor'}
               </h2>
               <button className="btn-icon" onClick={handleCloseModal}><X size={18} /></button>
@@ -258,7 +275,7 @@ export default function DoctorsManager() {
               <div className="modal-footer">
                 <button type="button" className="btn-secondary" onClick={handleCloseModal}>Cancel</button>
                 <button type="submit" className="btn-primary">
-                  {editingDoctor ? 'Update Doctor' : 'Save Doctor'}
+                  {editingDoctor ? 'Update Doctor Record' : 'Save Doctor'}
                 </button>
               </div>
             </form>
@@ -268,26 +285,29 @@ export default function DoctorsManager() {
 
       {/* View Doctor Details & Consultations Modal */}
       {viewDoctorDetails && (
-        <div className="modal-overlay">
-          <div className="modal-card">
+        <div className="modal-overlay" onClick={() => setViewDoctorDetails(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: '700' }}>{viewDoctorDetails.FullName}</h2>
-                <span className="badge badge-purple" style={{ marginTop: '0.2rem' }}>{viewDoctorDetails.Specialty}</span>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: '800' }}>{viewDoctorDetails.FullName}</h2>
+                <span className="badge badge-purple" style={{ marginTop: '0.25rem' }}>{viewDoctorDetails.Specialty}</span>
               </div>
               <button className="btn-icon" onClick={() => setViewDoctorDetails(null)}><X size={18} /></button>
             </div>
             <div className="modal-body">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem', background: 'var(--bg-input)', padding: '1rem', borderRadius: 'var(--radius-md)' }}>
-                <div><strong>Phone:</strong> {viewDoctorDetails.PhoneNumber || 'N/A'}</div>
-                <div><strong>Email:</strong> {viewDoctorDetails.Email || 'N/A'}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem', background: 'var(--bg-input)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)' }}>
+                <div><strong>Phone:</strong> <span style={{ color: 'var(--text-muted)' }}>{viewDoctorDetails.PhoneNumber || 'N/A'}</span></div>
+                <div><strong>Email:</strong> <span style={{ color: 'var(--text-muted)' }}>{viewDoctorDetails.Email || 'N/A'}</span></div>
               </div>
 
-              <h3 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '0.75rem' }}>Assigned Consultations & Records</h3>
+              <h3 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <FileText size={16} className="text-primary" />
+                Assigned Clinical Consultations ({viewDoctorDetails.medicalRecords?.length || 0})
+              </h3>
               {viewDoctorDetails.medicalRecords && viewDoctorDetails.medicalRecords.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '300px', overflowY: 'auto' }}>
                   {viewDoctorDetails.medicalRecords.map(rec => (
-                    <div key={rec.RecordID} style={{ background: 'var(--bg-dark)', padding: '0.875rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                    <div key={rec.RecordID} style={{ background: 'var(--bg-input)', padding: '0.875rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.3rem' }}>
                         <span style={{ fontWeight: '700', color: 'var(--text-main)' }}>Patient: {rec.PatientName || 'Unknown'}</span>
                         <span className="badge badge-blue">{rec.VisitDate}</span>
@@ -299,11 +319,42 @@ export default function DoctorsManager() {
                   ))}
                 </div>
               ) : (
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem', textAlign: 'center' }}>No medical records assigned to this physician.</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem', textAlign: 'center', padding: '1.5rem', background: 'var(--bg-input)', borderRadius: 'var(--radius-md)' }}>
+                  No medical records currently assigned to this physician.
+                </div>
               )}
             </div>
             <div className="modal-footer">
               <button className="btn-secondary" onClick={() => setViewDoctorDetails(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirmDoc && (
+        <div className="modal-overlay" onClick={() => setDeleteConfirmDoc(null)}>
+          <div className="modal-card" style={{ maxWidth: '440px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--accent-rose)' }}>
+                <AlertTriangle size={22} />
+                <h3 style={{ fontSize: '1.15rem', fontWeight: '800' }}>Confirm Deletion</h3>
+              </div>
+              <button className="btn-icon" onClick={() => setDeleteConfirmDoc(null)}><X size={18} /></button>
+            </div>
+            <div className="modal-body">
+              <p style={{ color: 'var(--text-main)', marginBottom: '0.75rem' }}>
+                Are you sure you want to remove <strong>"{deleteConfirmDoc.FullName}"</strong> from the doctors roster?
+              </p>
+              <div style={{ background: 'rgba(99, 102, 241, 0.1)', border: '1px solid rgba(99, 102, 241, 0.3)', padding: '0.75rem', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                ℹ️ Note: Existing medical visit records will retain historical notes with DoctorID set to NULL.
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn-secondary" onClick={() => setDeleteConfirmDoc(null)}>Cancel</button>
+              <button className="btn-danger" onClick={confirmDelete} style={{ padding: '0.65rem 1.1rem' }}>
+                <Trash2 size={16} /> Yes, Delete Doctor
+              </button>
             </div>
           </div>
         </div>
