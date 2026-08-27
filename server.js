@@ -13,19 +13,30 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-let db;
-const DB_FILE = path.join(__dirname, 'ehr_system.sqlite');
+let db = null;
+let initPromise = null;
+
+const DB_FILE = process.env.VERCEL
+  ? path.join('/tmp', 'ehr_system.sqlite')
+  : path.join(__dirname, 'ehr_system.sqlite');
+
+const SEED_DB_FILE = path.join(__dirname, 'ehr_system.sqlite');
 
 function saveDb() {
   if (db) {
-    const data = db.export();
-    const buffer = Buffer.from(data);
-    fs.writeFileSync(DB_FILE, buffer);
+    try {
+      const data = db.export();
+      const buffer = Buffer.from(data);
+      fs.writeFileSync(DB_FILE, buffer);
+    } catch (err) {
+      console.warn('Could not persist database to disk (ignoring in serverless/read-only env):', err.message);
+    }
   }
 }
 
 // SQL Helper functions
 function runQuery(sql, params = []) {
+  if (!db) throw new Error('Database not initialized');
   const stmt = db.prepare(sql);
   if (params.length > 0) stmt.bind(params);
   const rows = [];
@@ -37,6 +48,7 @@ function runQuery(sql, params = []) {
 }
 
 function runExec(sql, params = []) {
+  if (!db) throw new Error('Database not initialized');
   db.run(sql, params);
   const res = runQuery('SELECT last_insert_rowid() as lastId, changes() as affected');
   saveDb();
@@ -44,10 +56,32 @@ function runExec(sql, params = []) {
 }
 
 async function initDatabase() {
-  const SQL = await initSqlJs();
+  let SQL;
+  try {
+    const wasmPath = path.join(__dirname, 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm');
+    if (fs.existsSync(wasmPath)) {
+      SQL = await initSqlJs({ locateFile: () => wasmPath });
+    } else {
+      SQL = await initSqlJs();
+    }
+  } catch (e) {
+    SQL = await initSqlJs();
+  }
+
   if (fs.existsSync(DB_FILE)) {
-    const fileBuffer = fs.readFileSync(DB_FILE);
-    db = new SQL.Database(fileBuffer);
+    try {
+      const fileBuffer = fs.readFileSync(DB_FILE);
+      db = new SQL.Database(fileBuffer);
+    } catch (e) {
+      db = new SQL.Database();
+    }
+  } else if (fs.existsSync(SEED_DB_FILE)) {
+    try {
+      const fileBuffer = fs.readFileSync(SEED_DB_FILE);
+      db = new SQL.Database(fileBuffer);
+    } catch (e) {
+      db = new SQL.Database();
+    }
   } else {
     db = new SQL.Database();
   }
@@ -154,12 +188,49 @@ async function initDatabase() {
 
   saveDb();
   console.log('Database initialized successfully.');
+  return db;
 }
+
+async function ensureDb() {
+  if (db) return db;
+  if (!initPromise) {
+    initPromise = initDatabase().catch(err => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  await initPromise;
+  return db;
+}
+
+// Ensure DB is initialized before any request is processed
+app.use(async (req, res, next) => {
+  try {
+    await ensureDb();
+    next();
+  } catch (err) {
+    console.error('Database connection error:', err);
+    res.status(500).json({ error: 'Database initialization failed: ' + err.message });
+  }
+});
+
+// Create API Router for all endpoints
+const apiRouter = express.Router();
+
+// --- HEALTH CHECK ---
+apiRouter.get('/health', (req, res) => {
+  res.json({
+    status: 'online',
+    system: 'Electronic Health Record Management System',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime()
+  });
+});
 
 // --- AUTHENTICATION ENDPOINTS ---
 
 // LOGIN
-app.post('/api/auth/login', (req, res) => {
+apiRouter.post('/auth/login', (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -188,7 +259,7 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 // SIGN UP / REGISTER
-app.post('/api/auth/signup', (req, res) => {
+apiRouter.post('/auth/signup', (req, res) => {
   try {
     const { fullName, email, password, role, dateOfBirth, gender, phoneNumber, address } = req.body;
 
@@ -196,7 +267,6 @@ app.post('/api/auth/signup', (req, res) => {
       return res.status(400).json({ error: 'FullName, Email, Password, and Role are required' });
     }
 
-    // Check if email already exists
     const existing = runQuery('SELECT * FROM Users WHERE LOWER(Email) = LOWER(?)', [email])[0];
     if (existing) {
       return res.status(400).json({ error: 'An account with this email address already exists' });
@@ -208,7 +278,6 @@ app.post('/api/auth/signup', (req, res) => {
       if (!dateOfBirth || !gender) {
         return res.status(400).json({ error: 'Date of Birth and Gender are required for Patient registration' });
       }
-      // Insert Patient Demographic record
       const patInfo = runExec(
         'INSERT INTO Patients (FullName, DateOfBirth, Gender, PhoneNumber, Email, Address) VALUES (?, ?, ?, ?, ?, ?)',
         [fullName, dateOfBirth, gender, phoneNumber || null, email, address || null]
@@ -216,7 +285,6 @@ app.post('/api/auth/signup', (req, res) => {
       createdPatientID = patInfo.lastInsertRowid;
     }
 
-    // Insert User Auth record
     const userInfo = runExec(
       'INSERT INTO Users (Email, Password, Role, PatientID) VALUES (?, ?, ?, ?)',
       [email, password, role, createdPatientID]
@@ -238,7 +306,7 @@ app.post('/api/auth/signup', (req, res) => {
 });
 
 // GET USER PROFILE
-app.get('/api/auth/profile/:userId', (req, res) => {
+apiRouter.get('/auth/profile/:userId', (req, res) => {
   try {
     const user = runQuery(`
       SELECT u.UserID, u.Email, u.Role, u.PatientID,
@@ -255,8 +323,8 @@ app.get('/api/auth/profile/:userId', (req, res) => {
   }
 });
 
-// UPDATE USER PROFILE (phone, address, password, name)
-app.put('/api/auth/profile/:userId', (req, res) => {
+// UPDATE USER PROFILE
+apiRouter.put('/auth/profile/:userId', (req, res) => {
   try {
     const { fullName, phoneNumber, address, currentPassword, newPassword } = req.body;
     const userId = req.params.userId;
@@ -264,7 +332,6 @@ app.put('/api/auth/profile/:userId', (req, res) => {
     const user = runQuery('SELECT * FROM Users WHERE UserID = ?', [userId])[0];
     if (!user) return res.status(404).json({ error: 'User not found' });
 
-    // Update password if requested
     if (newPassword) {
       if (!currentPassword) {
         return res.status(400).json({ error: 'Current password is required to change password' });
@@ -275,7 +342,6 @@ app.put('/api/auth/profile/:userId', (req, res) => {
       runExec('UPDATE Users SET Password = ? WHERE UserID = ?', [newPassword, userId]);
     }
 
-    // Update patient demographics if this is a Patient user
     if (user.PatientID) {
       if (fullName) {
         runExec('UPDATE Patients SET FullName = ? WHERE PatientID = ?', [fullName, user.PatientID]);
@@ -288,7 +354,6 @@ app.put('/api/auth/profile/:userId', (req, res) => {
       }
     }
 
-    // Return updated profile
     const updated = runQuery(`
       SELECT u.UserID, u.Email, u.Role, u.PatientID,
         p.FullName, p.DateOfBirth, p.Gender, p.PhoneNumber, p.Address
@@ -303,8 +368,8 @@ app.put('/api/auth/profile/:userId', (req, res) => {
   }
 });
 
-// Dashboard & Landing Page Analytics / Stats
-app.get('/api/stats', (req, res) => {
+// Dashboard Stats
+apiRouter.get('/stats', (req, res) => {
   try {
     const patientCount = runQuery('SELECT COUNT(*) as count FROM Patients')[0]?.count || 0;
     const doctorCount = runQuery('SELECT COUNT(*) as count FROM Doctors')[0]?.count || 0;
@@ -325,8 +390,6 @@ app.get('/api/stats', (req, res) => {
 
     const specialtyDistribution = runQuery('SELECT Specialty, COUNT(*) as count FROM Doctors GROUP BY Specialty ORDER BY count DESC');
     const genderDistribution = runQuery('SELECT Gender, COUNT(*) as count FROM Patients GROUP BY Gender');
-
-    // Recent doctors roster preview
     const featuredDoctors = runQuery('SELECT DoctorID, FullName, Specialty, PhoneNumber, Email FROM Doctors LIMIT 4');
 
     res.json({
@@ -344,8 +407,8 @@ app.get('/api/stats', (req, res) => {
   }
 });
 
-// Alias for public landing page
-app.get('/api/public-stats', (req, res) => {
+// Public Stats (Landing page)
+apiRouter.get('/public-stats', (req, res) => {
   try {
     const patientCount = runQuery('SELECT COUNT(*) as count FROM Patients')[0]?.count || 0;
     const doctorCount = runQuery('SELECT COUNT(*) as count FROM Doctors')[0]?.count || 0;
@@ -367,7 +430,7 @@ app.get('/api/public-stats', (req, res) => {
 });
 
 // Patients
-app.get('/api/patients', (req, res) => {
+apiRouter.get('/patients', (req, res) => {
   try {
     const search = req.query.search || '';
     let query = 'SELECT * FROM Patients';
@@ -385,7 +448,7 @@ app.get('/api/patients', (req, res) => {
   }
 });
 
-app.get('/api/patients/:id', (req, res) => {
+apiRouter.get('/patients/:id', (req, res) => {
   try {
     const patient = runQuery('SELECT * FROM Patients WHERE PatientID = ?', [req.params.id])[0];
     if (!patient) return res.status(404).json({ error: 'Patient not found' });
@@ -404,7 +467,7 @@ app.get('/api/patients/:id', (req, res) => {
   }
 });
 
-app.post('/api/patients', (req, res) => {
+apiRouter.post('/patients', (req, res) => {
   try {
     const { FullName, DateOfBirth, Gender, PhoneNumber, Email, Address } = req.body;
     if (!FullName || !DateOfBirth || !Gender) {
@@ -428,7 +491,7 @@ app.post('/api/patients', (req, res) => {
   }
 });
 
-app.put('/api/patients/:id', (req, res) => {
+apiRouter.put('/patients/:id', (req, res) => {
   try {
     const { FullName, DateOfBirth, Gender, PhoneNumber, Email, Address } = req.body;
     const info = runExec(
@@ -443,7 +506,7 @@ app.put('/api/patients/:id', (req, res) => {
   }
 });
 
-app.delete('/api/patients/:id', (req, res) => {
+apiRouter.delete('/patients/:id', (req, res) => {
   try {
     runExec('DELETE FROM MedicalRecords WHERE PatientID = ?', [req.params.id]);
     runExec('DELETE FROM Users WHERE PatientID = ?', [req.params.id]);
@@ -456,7 +519,7 @@ app.delete('/api/patients/:id', (req, res) => {
 });
 
 // Doctors
-app.get('/api/doctors', (req, res) => {
+apiRouter.get('/doctors', (req, res) => {
   try {
     const search = req.query.search || '';
     let query = 'SELECT * FROM Doctors';
@@ -474,7 +537,7 @@ app.get('/api/doctors', (req, res) => {
   }
 });
 
-app.get('/api/doctors/:id', (req, res) => {
+apiRouter.get('/doctors/:id', (req, res) => {
   try {
     const doctor = runQuery('SELECT * FROM Doctors WHERE DoctorID = ?', [req.params.id])[0];
     if (!doctor) return res.status(404).json({ error: 'Doctor not found' });
@@ -493,7 +556,7 @@ app.get('/api/doctors/:id', (req, res) => {
   }
 });
 
-app.post('/api/doctors', (req, res) => {
+apiRouter.post('/doctors', (req, res) => {
   try {
     const { FullName, Specialty, PhoneNumber, Email } = req.body;
     if (!FullName || !Specialty) {
@@ -510,7 +573,7 @@ app.post('/api/doctors', (req, res) => {
   }
 });
 
-app.put('/api/doctors/:id', (req, res) => {
+apiRouter.put('/doctors/:id', (req, res) => {
   try {
     const { FullName, Specialty, PhoneNumber, Email } = req.body;
     const info = runExec(
@@ -525,7 +588,7 @@ app.put('/api/doctors/:id', (req, res) => {
   }
 });
 
-app.delete('/api/doctors/:id', (req, res) => {
+apiRouter.delete('/doctors/:id', (req, res) => {
   try {
     runExec('UPDATE MedicalRecords SET DoctorID = NULL WHERE DoctorID = ?', [req.params.id]);
     const info = runExec('DELETE FROM Doctors WHERE DoctorID = ?', [req.params.id]);
@@ -537,7 +600,7 @@ app.delete('/api/doctors/:id', (req, res) => {
 });
 
 // Medical Records
-app.get('/api/medical-records', (req, res) => {
+apiRouter.get('/medical-records', (req, res) => {
   try {
     const { patientId, doctorId, search } = req.query;
     let query = `
@@ -563,7 +626,7 @@ app.get('/api/medical-records', (req, res) => {
     if (search) {
       conditions.push('(m.Diagnosis LIKE ? OR m.Prescription LIKE ? OR m.Notes LIKE ? OR p.FullName LIKE ? OR d.FullName LIKE ?)');
       const term = `%${search}%`;
-      params.push(term, term, term, term, term);
+      params = [term, term, term, term, term];
     }
 
     if (conditions.length > 0) {
@@ -579,7 +642,7 @@ app.get('/api/medical-records', (req, res) => {
   }
 });
 
-app.post('/api/medical-records', (req, res) => {
+apiRouter.post('/medical-records', (req, res) => {
   try {
     const { PatientID, DoctorID, VisitDate, Diagnosis, Prescription, Notes } = req.body;
     if (!VisitDate || !Diagnosis) {
@@ -606,7 +669,7 @@ app.post('/api/medical-records', (req, res) => {
   }
 });
 
-app.put('/api/medical-records/:id', (req, res) => {
+apiRouter.put('/medical-records/:id', (req, res) => {
   try {
     const { PatientID, DoctorID, VisitDate, Diagnosis, Prescription, Notes } = req.body;
     const info = runExec(
@@ -631,7 +694,7 @@ app.put('/api/medical-records/:id', (req, res) => {
   }
 });
 
-app.delete('/api/medical-records/:id', (req, res) => {
+apiRouter.delete('/medical-records/:id', (req, res) => {
   try {
     const info = runExec('DELETE FROM MedicalRecords WHERE RecordID = ?', [req.params.id]);
     if (info.changes === 0) return res.status(404).json({ error: 'Medical record not found' });
@@ -642,7 +705,7 @@ app.delete('/api/medical-records/:id', (req, res) => {
 });
 
 // SQL Console / Patient Records Query
-app.post('/api/sql', (req, res) => {
+apiRouter.post('/sql', (req, res) => {
   try {
     const { query } = req.body;
     if (!query || typeof query !== 'string') {
@@ -663,11 +726,12 @@ app.post('/api/sql', (req, res) => {
 });
 
 // Reset Database
-app.post('/api/reset', async (req, res) => {
+apiRouter.post('/reset', async (req, res) => {
   try {
     if (fs.existsSync(DB_FILE)) {
-      fs.unlinkSync(DB_FILE);
+      try { fs.unlinkSync(DB_FILE); } catch (e) {}
     }
+    db = null;
     await initDatabase();
     res.json({ message: 'Database reset to initial schema and seed data successfully' });
   } catch (err) {
@@ -675,15 +739,9 @@ app.post('/api/reset', async (req, res) => {
   }
 });
 
-// Health check endpoint
-app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'online',
-    system: 'Electronic Health Record Management System',
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime()
-  });
-});
+// Mount router under both '/api' and root '/'
+app.use('/api', apiRouter);
+app.use(apiRouter);
 
 // JSON parse error handler
 app.use((err, req, res, next) => {
@@ -694,7 +752,7 @@ app.use((err, req, res, next) => {
 });
 
 async function startServer() {
-  await initDatabase();
+  await ensureDb();
 
   const isProduction = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
 
@@ -737,4 +795,9 @@ async function startServer() {
   process.on('SIGTERM', handleShutdown);
 }
 
-startServer();
+const isVercel = process.env.VERCEL === '1' || !!process.env.VERCEL_ENV;
+if (!isVercel && process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  startServer();
+}
+
+export default app;
